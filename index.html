@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060b16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RailRadar24" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>RailRadar24 PL — Aplikacja na Telefon</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060b16;
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 45%, #0c182e 0%, #050914 100%);
+    }
+
+    #mobileFallbackCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 2;
+      display: none;
+      touch-action: none;
+    }
+
+    /* Kompaktowy nagłówek mobilny */
+    .mobile-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1200;
+      padding: calc(8px + env(safe-area-inset-top)) 12px 8px 12px;
+      background: rgba(10, 15, 28, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .app-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 14px;
+      color: #f8fafc;
+      letter-spacing: 0.2px;
+    }
+
+    .live-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #38bdf8;
+      white-space: nowrap;
+    }
+
+    /* Szybki pasek wyszukiwania pod nagłówkiem */
+    .mobile-search-bar {
+      position: fixed;
+      top: calc(48px + env(safe-area-inset-top));
+      left: 10px;
+      right: 10px;
+      z-index: 1190;
+    }
+
+    .mobile-search-input {
+      width: 100%;
+      height: 44px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 13px;
+      padding: 0 42px 0 14px;
+      color: #f8fafc;
+      font-size: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    }
+
+    .mobile-search-input:focus {
+      outline: none;
+      border-color: #38bdf8;
+    }
+
+    .clear-search-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: none;
+      background: rgba(51, 65, 85, 0.85);
+      color: #f8fafc;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mobile-search-results {
+      margin-top: 6px;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
+      max-height: 52vh;
+      overflow-y: auto;
+      display: none;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.85);
+    }
+
+    .m-search-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      min-height: 48px;
+    }
+
+    .m-search-item:active {
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    /* Dolny pasek nawigacji aplikacji mobilnej (obsługa kciukiem) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1250;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: rgba(10, 15, 28, 0.97);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(56, 189, 248, 0.32);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom)) 6px;
+      box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.72);
+    }
+
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 50px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 10px;
+    }
+
+    .nav-tab.active {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .nav-tab span.ico {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    /* Wysuwany dolny arkusz (Bottom Sheet) */
+    .bottom-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(62px + env(safe-area-inset-bottom));
+      z-index: 1240;
+      background: rgba(10, 15, 28, 0.98);
+      border-top: 1.5px solid rgba(56, 189, 248, 0.52);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      padding: 10px 14px 16px 14px;
+      max-height: 70vh;
+      overflow-y: auto;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.88);
+      display: none;
+    }
+
+    .bottom-sheet.open {
+      display: block;
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.45);
+      margin: 0 auto 10px auto;
+    }
+
+    .m-btn {
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.92);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .m-btn.active {
+      background: rgba(14, 165, 233, 0.24);
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .m-btn.amber {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #fbbf24;
+      color: #090d16;
+      font-weight: 800;
+    }
+
+    .m-btn.green {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: #34d399;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      min-width: 38px;
+      min-height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      background: rgba(51, 65, 85, 0.88);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .board-row {
+      display: grid;
+      grid-template-columns: 1fr 48px 48px 54px;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 6px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+      min-height: 46px;
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(102px + env(safe-area-inset-top));
+      left: 12px;
+      right: 12px;
+      z-index: 2000;
+      background: rgba(15, 23, 42, 0.97);
+      border: 1.5px solid #38bdf8;
+      color: #f8fafc;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show { opacity: 1; }
+
+    .train-pin {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid #f59e0b;
+      border-radius: 8px;
+      padding: 2px 6px;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+    }
+
+    .train-pin.compact {
+      width: 14px;
+      height: 14px;
+      padding: 0;
+      border-radius: 50%;
+    }
+
+    .crossing-pin {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 800;
+    }
+
+    .city-label-pin {
+      color: rgba(226, 232, 240, 0.92);
+      font-size: 10px;
+      font-weight: 700;
+      text-shadow: 0 1px 4px #020617;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .town-label-pin {
+      color: rgba(148, 163, 184, 0.85);
+      font-size: 9px;
+      font-weight: 600;
+      text-shadow: 0 1px 3px #020617;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .region-label-pin {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .leaflet-control-zoom { display: none; }
+  </style>
+</head>
+<body>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Górny pasek aplikacji -->
+  <header class="mobile-header">
+    <div class="app-logo">🚆 RailRadar24 <span style="color:#38bdf8;font-size:11px;">MOBILE</span></div>
+    <div id="gpsStatusBadge" class="live-pill">🛰️ Radar PL</div>
+  </header>
+
+  <!-- Pasek wyszukiwania -->
+  <div class="mobile-search-bar">
+    <input id="searchInput" class="mobile-search-input" type="search" placeholder="Wpisz stację, miejscowość lub pociąg..." autocomplete="off" />
+    <button id="clearSearchBtn" class="clear-search-btn" type="button">✕</button>
+    <div id="searchResults" class="mobile-search-results"></div>
+  </div>
+
+  <!-- Mapa oraz rezerwowy silnik offline -->
+  <div id="map"></div>
+  <canvas id="mobileFallbackCanvas"></canvas>
+
+  <!-- Wysuwany panel szczegółów (Bottom Sheet) -->
+  <section id="bottomSheet" class="bottom-sheet"></section>
+
+  <!-- Dolna nawigacja aplikacji na telefon -->
+  <nav class="bottom-nav">
+    <button class="nav-tab active" id="tabMap" type="button">
+      <span class="ico">🗺️</span>
+      <span>Mapa</span>
+    </button>
+    <button class="nav-tab" id="tabScan" type="button">
+      <span class="ico">🔄</span>
+      <span>Skanuj tory</span>
+    </button>
+    <button class="nav-tab" id="tabLayers" type="button">
+      <span class="ico">⚙️</span>
+      <span>Warstwy</span>
+    </button>
+    <button class="nav-tab" id="tabGps" type="button">
+      <span class="ico">📍</span>
+      <span>Mój GPS</span>
+    </button>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 0. REJESTRACJA MANIFESTU PWA + IKONY NA EKRAN GŁÓWNY TELEFONU
+    // =========================================================================
+    (function setupMobilePwaManifest() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#060b16"/><circle cx="256" cy="256" r="195" fill="none" stroke="#38bdf8" stroke-width="18" stroke-dasharray="28 18"/><rect x="156" y="128" width="200" height="232" rx="38" fill="#0f172a" stroke="#f59e0b" stroke-width="16"/><rect x="184" y="164" width="144" height="82" rx="14" fill="#38bdf8"/><circle cx="198" cy="306" r="16" fill="#facc15"/><circle cx="314" cy="306" r="16" fill="#facc15"/><path d="M172 392 L136 438 M340 392 L376 438 M154 416 L358 416" stroke="#94a3b8" stroke-width="16" stroke-linecap="round"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+        const appleIcon = document.createElement('link');
+        appleIcon.rel = 'apple-touch-icon';
+        appleIcon.href = iconUrl;
+        document.head.appendChild(appleIcon);
+
+        const manifestObj = {
+          name: 'RailRadar24 PL — Radar Kolejowy',
+          short_name: 'RailRadar24',
+          start_url: '.',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#060b16',
+          theme_color: '#060b16',
+          icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+        };
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(blob);
+        document.head.appendChild(manifestLink);
+      } catch (e) {}
+    })();
+
+    // =========================================================================
+    // 1. STAN APLIKACJI MOBILNEJ
+    // =========================================================================
+    let isTimetableExpanded = false;
+
+    const app = {
+      map: null,
+      baseLayer: null,
+      voivLayer: null,
+      labelsLayer: null,
+      tracksLayer: null,
+      stopsLayer: null,
+      osmTracksLayer: null,
+      osmStopsLayer: null,
+      crossingsLayer: null,
+      trainsLayer: null,
+      userMarker: null,
+      userLocation: { lat: 50.2584, lon: 19.0275 },
+      showVoiv: true,
+      showStops: true,
+      showLabels: true,
+      labelsMode: 'ALL',
+      selectedVoiv: 'ALL',
+      operatorFilter: 'ALL',
+      trains: [],
+      crossings: [],
+      osmStations: [],
+      selectedTrainId: null,
+      selectedCrossingId: null,
+      selectedStation: null,
+      stationTab: 'ALL',
+      followedTrainId: null,
+      broadcastingTrainId: null,
+      gpsWatchId: null,
+      lastScanKey: '',
+      cache: new Map(),
+      geocodeCache: new Map()
+    };
+
+    // =========================================================================
+    // 2. GEOGRAFIA POLSKI, 16 WOJEWÓDZTW, STACJE I LINIE KOLEJOWE
+    // =========================================================================
+    const POLAND_BORDER = [
+      [54.835, 18.30], [54.78, 18.42], [54.62, 18.51], [54.45, 18.56], [54.36, 18.66],
+      [54.35, 18.95], [54.43, 19.35], [54.46, 19.64], [54.33, 19.85], [54.30, 20.45],
+      [54.34, 21.85], [54.36, 22.79], [54.22, 22.92], [53.95, 23.51], [53.68, 23.65],
+      [53.32, 23.82], [52.92, 23.88], [52.71, 23.93], [52.34, 23.45], [52.11, 23.61],
+      [51.92, 23.62], [51.51, 23.66], [51.15, 23.81], [50.85, 24.14], [50.45, 24.09],
+      [50.24, 23.62], [49.95, 23.12], [49.55, 22.78], [49.12, 22.78], [49.00, 22.87],
+      [49.08, 22.52], [49.26, 21.85], [49.42, 21.05], [49.32, 20.88], [49.41, 20.38],
+      [49.18, 20.08], [49.22, 19.82], [49.56, 19.52], [49.42, 19.22], [49.52, 18.85],
+      [49.85, 18.62], [49.93, 18.34], [50.04, 18.25], [50.28, 17.65], [50.44, 17.02],
+      [50.12, 16.72], [50.16, 16.55], [50.48, 16.22], [50.74, 15.95], [50.86, 15.32],
+      [50.98, 15.12], [50.87, 14.84], [51.15, 15.01], [51.38, 14.96], [51.56, 14.74],
+      [51.96, 14.71], [52.32, 14.56], [52.58, 14.62], [52.84, 14.14], [53.28, 14.42],
+      [53.75, 14.24], [53.93, 14.22], [54.08, 14.95], [54.28, 16.05], [54.56, 16.86],
+      [54.77, 17.62], [54.835, 18.30]
+    ];
+
+    const VOIVODESHIPS = [
+      { id: 'pomorskie', name: 'Pomorskie', capital: 'Gdańsk', color: '#0ea5e9', lat: 54.15, lon: 18.05, coords: [[54.835,18.30],[54.36,18.66],[54.43,19.35],[53.62,18.82],[53.55,17.45],[54.15,16.85],[54.56,16.86]] },
+      { id: 'zachodniopomorskie', name: 'Zachodniopomorskie', capital: 'Szczecin', color: '#06b6d4', lat: 53.65, lon: 15.55, coords: [[54.56,16.86],[54.15,16.85],[53.45,16.65],[52.92,15.65],[52.84,14.14],[53.75,14.24],[54.18,15.56]] },
+      { id: 'warminsko-mazurskie', name: 'Warmińsko-Mazurskie', capital: 'Olsztyn', color: '#14b8a6', lat: 53.85, lon: 20.85, coords: [[54.43,19.35],[54.36,22.79],[53.65,22.45],[53.28,20.55],[53.25,19.75],[53.62,18.82]] },
+      { id: 'podlaskie', name: 'Podlaskie', capital: 'Białystok', color: '#10b981', lat: 53.20, lon: 22.95, coords: [[54.36,22.79],[53.95,23.51],[52.71,23.93],[52.34,23.45],[52.65,22.25],[53.45,21.55]] },
+      { id: 'kujawsko-pomorskie', name: 'Kujawsko-Pomorskie', capital: 'Bydgoszcz / Toruń', color: '#3b82f6', lat: 53.05, lon: 18.45, coords: [[53.62,18.82],[53.25,19.75],[52.55,19.05],[52.52,18.25],[53.15,17.35],[53.55,17.45]] },
+      { id: 'wielkopolskie', name: 'Wielkopolskie', capital: 'Poznań', color: '#6366f1', lat: 52.35, lon: 17.15, coords: [[53.55,17.45],[52.52,18.25],[52.35,18.85],[51.35,18.05],[51.65,16.55],[52.15,15.95],[52.92,15.65]] },
+      { id: 'lubuskie', name: 'Lubuskie', capital: 'Gorzów / Zielona Góra', color: '#8b5cf6', lat: 52.20, lon: 15.35, coords: [[52.92,15.65],[52.15,15.95],[51.45,15.35],[51.56,14.74],[52.32,14.56],[52.84,14.14]] },
+      { id: 'mazowieckie', name: 'Mazowieckie', capital: 'Warszawa', color: '#f59e0b', lat: 52.25, lon: 21.15, coords: [[53.25,19.75],[53.45,21.55],[52.65,22.25],[52.11,23.61],[51.35,21.65],[51.15,21.15],[51.95,20.25],[52.55,19.05]] },
+      { id: 'lodzkie', name: 'Łódzkie', capital: 'Łódź', color: '#ec4899', lat: 51.65, lon: 19.45, coords: [[52.35,19.65],[51.95,20.25],[51.45,20.55],[50.98,19.45],[51.35,18.05],[52.35,18.85]] },
+      { id: 'dolnoslaskie', name: 'Dolnośląskie', capital: 'Wrocław', color: '#eab308', lat: 51.05, lon: 16.45, coords: [[51.56,14.74],[51.65,16.55],[51.25,17.75],[50.44,17.02],[50.12,16.72],[50.48,16.22],[50.87,14.84]] },
+      { id: 'opolskie', name: 'Opolskie', capital: 'Opole', color: '#84cc16', lat: 50.65, lon: 17.90, coords: [[51.25,17.75],[51.12,18.65],[50.04,18.25],[50.28,17.65],[50.44,17.02]] },
+      { id: 'slaskie', name: 'Śląskie', capital: 'Katowice', color: '#f97316', lat: 50.32, lon: 19.02, coords: [[51.12,18.65],[50.98,19.45],[50.25,19.45],[49.52,18.85],[49.85,18.62],[50.04,18.25]] },
+      { id: 'swietokrzyskie', name: 'Świętokrzyskie', capital: 'Kielce', color: '#a855f7', lat: 50.80, lon: 20.65, coords: [[51.45,20.55],[50.85,21.85],[50.25,20.65],[50.65,19.75],[50.98,19.45]] },
+      { id: 'lubelskie', name: 'Lubelskie', capital: 'Lublin', color: '#22c55e', lat: 51.25, lon: 22.90, coords: [[51.92,23.62],[50.85,24.14],[50.24,23.62],[50.75,21.95],[51.35,21.65]] },
+      { id: 'malopolskie', name: 'Małopolskie', capital: 'Kraków', color: '#ef4444', lat: 49.85, lon: 20.15, coords: [[50.45,19.95],[50.42,21.55],[49.42,21.05],[49.18,20.08],[49.56,19.52],[49.95,19.25]] },
+      { id: 'podkarpackie', name: 'Podkarpackie', capital: 'Rzeszów', color: '#d946ef', lat: 49.95, lon: 22.15, coords: [[50.75,21.95],[50.24,23.62],[49.12,22.78],[49.00,22.87],[49.42,21.05],[50.42,21.55]] }
+    ];
+
+    const CORRIDORS = [
+      { id: 'cmk', name: 'CMK (Gdynia – Warszawa – Katowice – Kraków)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Gdynia Główna','Gdańsk Główny','Warszawa Wschodnia','Warszawa Centralna','Warszawa Zachodnia','Włoszczowa Północ','Zawiercie','Sosnowiec Główny','Katowice','Kraków Główny'], coords: [[54.5209,18.5305],[54.3558,18.6447],[52.2514,21.0525],[52.2288,21.0032],[52.2201,20.9656],[50.85,19.95],[50.49,19.42],[50.2788,19.1268],[50.2577,19.0173],[50.0684,19.9475]], trains: [{ callsign: 'EIP 5302 Pendolino', code: 'EIP', model: 'ED250', speed: 195, depMin: 380, dir: 1 }, { callsign: 'EIP 3504 Pendolino', code: 'EIP', model: 'ED250', speed: 190, depMin: 440, dir: -1 }] },
+      { id: 'e20', name: 'E20 (Poznań – Warszawa – Białystok)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Poznań Główny','Konin','Kutno','Łowicz Główny','Warszawa Zachodnia','Warszawa Centralna','Małkinia','Białystok'], coords: [[52.4021,16.9126],[52.23,18.25],[52.22,19.36],[52.11,19.94],[52.2201,20.9656],[52.2288,21.0032],[52.69,22.04],[53.1338,23.1354]], trains: [{ callsign: 'EIC 1702 Lech', code: 'EIC', model: 'EU160', speed: 160, depMin: 400, dir: -1 }, { callsign: 'IC 7104 Podlasiak', code: 'IC', model: 'ED160', speed: 150, depMin: 495, dir: 1 }] },
+      { id: 'e30', name: 'E30 (Wrocław – Opole – Katowice – Kraków – Rzeszów – Przemyśl)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Wrocław Główny','Brzeg','Opole Główne','Kędzierzyn-Koźle','Gliwice','Katowice','Kraków Główny','Tarnów','Rzeszów Główny','Przemyśl Główny'], coords: [[51.0989,17.0365],[50.86,17.46],[50.6626,17.9258],[50.34,18.21],[50.3005,18.6756],[50.2577,19.0173],[50.0684,19.9475],[50.01,20.98],[50.0428,22.0056],[49.7835,22.7758]], trains: [{ callsign: 'IC 6300 Wyspiański', code: 'IC', model: 'EU160', speed: 155, depMin: 420, dir: 1 }, { callsign: 'IC 3604 Matejko', code: 'IC', model: 'ED161', speed: 150, depMin: 530, dir: -1 }] },
+      { id: 'e59', name: 'E59 (Wrocław – Leszno – Poznań – Krzyż – Szczecin)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Wrocław Główny','Leszno','Poznań Główny','Krzyż','Stargard','Szczecin Główny'], coords: [[51.0989,17.0365],[51.84,16.57],[52.4021,16.9126],[52.88,16.01],[53.34,15.04],[53.4187,14.5504]], trains: [{ callsign: 'IC 6802 Mieszko', code: 'IC', model: 'EP09', speed: 145, depMin: 455, dir: 1 }] },
+      { id: 'ce65', name: 'Magistrala Węglowa (Gdynia – Bydgoszcz – Zduńska Wola – Katowice)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Gdynia Główna','Kościerzyna','Bydgoszcz Główna','Inowrocław','Zduńska Wola Karsznice','Tarnowskie Góry','Bytom','Katowice'], coords: [[54.5209,18.5305],[54.1225,17.9812],[53.1342,17.9912],[52.7985,18.2485],[51.5842,18.9655],[50.4435,18.8542],[50.3444,18.9161],[50.2577,19.0173]], trains: [{ callsign: 'IC 5420 Hutnik', code: 'IC', model: 'EU160', speed: 140, depMin: 395, dir: 1 }] },
+      { id: 'ks_s1', name: 'S1 (Gliwice – Katowice – Zawiercie – Częstochowa)', operator: 'Koleje Śląskie', color: '#38bdf8', stops: ['Gliwice','Zabrze','Chorzów Batory','Katowice','Sosnowiec Główny','Dąbrowa Górnicza','Zawiercie','Myszków','Częstochowa'], coords: [[50.3005,18.6756],[50.30,18.78],[50.28,18.94],[50.2577,19.0173],[50.2788,19.1268],[50.32,19.19],[50.49,19.42],[50.57,19.32],[50.8118,19.1252]], trains: [{ callsign: 'KS 40612 S1', code: 'Os', model: 'EN76 Elf', speed: 115, depMin: 410, dir: 1 }] },
+      { id: 'ks_s5', name: 'S5 (Katowice – Tychy – Pszczyna – Bielsko-Biała – Żywiec – Zwardoń)', operator: 'Koleje Śląskie', color: '#38bdf8', stops: ['Katowice','Tychy','Pszczyna','Czechowice-Dziedzice','Bielsko-Biała Główna','Żywiec','Zwardoń'], coords: [[50.2577,19.0173],[50.1235,18.9722],[49.9785,18.9485],[49.9145,19.0045],[49.8289,19.0442],[49.6855,19.1945],[49.4985,18.9845]], trains: [{ callsign: 'KS 94715 S5', code: 'Os', model: '27WEb Elf', speed: 115, depMin: 420, dir: 1 }] },
+      { id: 'ks_s6', name: 'S6 (Czechowice-Dziedzice – Chybie – Skoczów – Ustroń – Wisła Głębce)', operator: 'Koleje Śląskie', color: '#38bdf8', stops: ['Czechowice-Dziedzice','Chybie','Skoczów','Ustroń','Ustroń Zdrój','Wisła Uzdrowisko','Wisła Głębce'], coords: [[49.9145,19.0045],[49.8985,18.8145],[49.8045,18.7845],[49.7185,18.8145],[49.7045,18.8245],[49.6545,18.8585],[49.6245,18.8845]], trains: [{ callsign: 'KS 94115 S6 Wisła', code: 'Os', model: 'EN76 Elf', speed: 80, depMin: 425, dir: 1 }] },
+      { id: 'lk7', name: 'Linia 7 (Warszawa – Dęblin – Lublin – Chełm)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Warszawa Centralna','Otwock','Pilawa','Dęblin','Puławy Miasto','Lublin Główny','Chełm'], coords: [[52.2288,21.0032],[52.1055,21.2612],[51.9585,21.5312],[51.5645,21.8485],[51.4185,21.9725],[51.2314,22.5686],[51.1355,23.4852]], trains: [{ callsign: 'IC 1204 Bystrzyca', code: 'IC', model: 'ED161', speed: 155, depMin: 415, dir: 1 }] },
+      { id: 'lk8', name: 'Linia 8 (Warszawa – Radom – Kielce – Kraków)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Warszawa Centralna','Warka','Radom Główny','Skarżysko-Kamienna','Kielce Główne','Jędrzejów','Miechów','Kraków Główny'], coords: [[52.2288,21.0032],[51.7845,21.1812],[51.3918,21.1565],[51.1145,20.8685],[50.8742,20.6185],[50.6412,20.3045],[50.3565,20.0255],[50.0684,19.9475]], trains: [{ callsign: 'IC 1310 Wit Stwosz', code: 'IC', model: 'ED160', speed: 150, depMin: 435, dir: 1 }] },
+      { id: 'lk9', name: 'Linia 9 (Warszawa – Ciechanów – Mława – Iława – Malbork – Gdańsk)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Warszawa Wschodnia','Legionowo','Nasielsk','Ciechanów','Mława','Działdowo','Iława Główna','Malbork','Tczew','Gdańsk Główny'], coords: [[52.2514,21.0525],[52.4012,20.9312],[52.5845,20.8045],[52.8745,20.6145],[53.1145,20.3745],[53.2345,20.1745],[53.5845,19.5612],[54.0345,19.0345],[54.0935,18.7852],[54.3558,18.6447]], trains: [{ callsign: 'IC 1510 Warmia', code: 'IC', model: 'ED160', speed: 155, depMin: 405, dir: 1 }] },
+      { id: 'lk353', name: 'Linia 353 (Poznań – Toruń – Iława – Olsztyn – Giżycko – Ełk)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Poznań Główny','Gniezno','Inowrocław','Toruń Główny','Iława Główna','Ostróda','Olsztyn Główny','Giżycko','Ełk'], coords: [[52.4021,16.9126],[52.5312,17.5985],[52.7985,18.2485],[52.9972,18.6061],[53.5845,19.5612],[53.6965,19.9612],[53.7865,20.4991],[54.0365,21.7685],[53.8245,22.3685]], trains: [{ callsign: 'IC 7502 Ukiel', code: 'IC', model: 'ED160', speed: 145, depMin: 410, dir: 1 }] },
+      { id: 'lk202', name: 'Linia 202 (Gdańsk – Słupsk – Koszalin – Stargard – Szczecin)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Gdańsk Główny','Gdynia Główna','Lębork','Słupsk','Koszalin','Białogard','Stargard','Szczecin Główny'], coords: [[54.3558,18.6447],[54.5209,18.5305],[54.5412,17.7485],[54.4648,17.0185],[54.1912,16.1745],[54.0045,15.9845],[53.3412,15.0418],[53.4187,14.5504]], trains: [{ callsign: 'IC 5804 Gryf', code: 'IC', model: 'EU160', speed: 140, depMin: 425, dir: 1 }] },
+      { id: 'lk213', name: 'Linia Helska 213 (Gdynia – Puck – Władysławowo – Jastarnia – Hel)', operator: 'POLREGIO', color: '#38bdf8', stops: ['Gdynia Główna','Reda','Puck','Władysławowo','Jastarnia','Jurata','Hel'], coords: [[54.5209,18.5305],[54.6045,18.3485],[54.7145,18.4045],[54.7912,18.4085],[54.6985,18.6745],[54.6845,18.7045],[54.6085,18.8045]], trains: [{ callsign: 'REG 50621 Foka', code: 'REG', model: 'SA137', speed: 85, depMin: 430, dir: 1 }] },
+      { id: 'lk274', name: 'Linia 274 (Wrocław – Wałbrzych – Jelenia Góra – Szklarska Poręba)', operator: 'Koleje Dolnośląskie', color: '#38bdf8', stops: ['Wrocław Główny','Jaworzyna Śląska','Wałbrzych Główny','Jelenia Góra','Szklarska Poręba Górna'], coords: [[51.0989,17.0365],[50.9165,16.4312],[50.7422,16.2835],[50.9038,15.7524],[50.8285,15.5145]], trains: [{ callsign: 'KD 69511 Karkonosze', code: 'Os', model: '45WE Impuls', speed: 115, depMin: 405, dir: 1 }] },
+      { id: 'lk14', name: 'Linia 14 (Łódź Fabryczna – Sieradz – Kalisz – Ostrów Wlkp. – Wrocław)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Łódź Fabryczna','Zduńska Wola','Sieradz','Kalisz','Ostrów Wielkopolski','Oleśnica','Wrocław Główny'], coords: [[51.7695,19.4694],[51.6012,18.9385],[51.5945,18.7245],[51.7412,18.0812],[51.6465,17.8045],[51.2085,17.3812],[51.0989,17.0365]], trains: [{ callsign: 'IC 1610 Konopnicka', code: 'IC', model: 'ED161', speed: 145, depMin: 445, dir: 1 }] },
+      { id: 'lk2', name: 'Magistrala Wschodnia (Warszawa – Siedlce – Łuków – Biała Podlaska – Terespol)', operator: 'PKP Intercity', color: '#f59e0b', stops: ['Warszawa Centralna','Mińsk Mazowiecki','Siedlce','Łuków','Biała Podlaska','Terespol'], coords: [[52.2288,21.0032],[52.1785,21.5745],[52.1585,22.2752],[51.9245,22.3845],[52.0345,23.1145],[52.0745,23.6145]], trains: [{ callsign: 'IC 1104 Polonez', code: 'IC', model: 'EU160', speed: 155, depMin: 420, dir: 1 }] },
+      { id: 'lk6', name: 'Linia 6 / 40 (Białystok – Sokółka – Augustów – Suwałki)', operator: 'POLREGIO', color: '#38bdf8', stops: ['Białystok','Sokółka','Augustów','Suwałki'], coords: [[53.1338,23.1354],[53.4045,23.5045],[53.8485,22.9845],[54.1012,22.9345]], trains: [{ callsign: 'IC 1008 Hańcza', code: 'IC', model: 'SU160', speed: 120, depMin: 460, dir: 1 }] },
+      { id: 'zakopianka', name: 'Zakopianka (Kraków – Chabówka – Nowy Targ – Zakopane)', operator: 'POLREGIO', color: '#38bdf8', stops: ['Kraków Główny','Skawina','Sucha Beskidzka','Chabówka','Nowy Targ','Zakopane'], coords: [[50.0684,19.9475],[49.97,19.83],[49.74,19.59],[49.59,19.93],[49.48,20.03],[49.3008,19.9628]], trains: [{ callsign: 'REG 30511 Podhale', code: 'REG', model: 'EN63A', speed: 95, depMin: 450, dir: 1 }] }
+    ];
+
+    // =========================================================================
+    // 3. NARZĘDZIA GEOMETRYCZNE I ROZKŁADOWE
+    // =========================================================================
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function buildTrackMetrics(coords) {
+      const cumMeters = [0];
+      let totalMeters = 0;
+      for (let i = 1; i < coords.length; i++) {
+        totalMeters += haversineMeters(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+        cumMeters.push(totalMeters);
+      }
+      return { coords, cumMeters, totalMeters: Math.max(1, totalMeters) };
+    }
+
+    function interpolateOnTrack(trackRef, fraction) {
+      const f = Math.max(0, Math.min(1, fraction));
+      const target = f * trackRef.totalMeters;
+      const { coords, cumMeters } = trackRef;
+      for (let i = 1; i < coords.length; i++) {
+        if (target <= cumMeters[i] || i === coords.length - 1) {
+          const segLen = Math.max(1, cumMeters[i] - cumMeters[i - 1]);
+          const localF = Math.max(0, Math.min(1, (target - cumMeters[i - 1]) / segLen));
+          return {
+            lat: coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * localF,
+            lon: coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * localF
+          };
+        }
+      }
+      return { lat: coords[0][0], lon: coords[0][1] };
+    }
+
+    function projectPointOntoTrack(lat, lon, trackRef) {
+      const { coords, cumMeters, totalMeters } = trackRef;
+      let bestDist = Infinity;
+      let bestFraction = 0;
+      for (let i = 1; i < coords.length; i++) {
+        const ax = coords[i - 1][1], ay = coords[i - 1][0];
+        const bx = coords[i][1], by = coords[i][0];
+        const dx = bx - ax, dy = by - ay;
+        const lenSq = dx * dx + dy * dy;
+        const t = lenSq > 0 ? Math.max(0, Math.min(1, ((lon - ax) * dx + (lat - ay) * dy) / lenSq)) : 0;
+        const dist = haversineMeters(lat, lon, ay + t * dy, ax + t * dx);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestFraction = (cumMeters[i - 1] + t * (cumMeters[i] - cumMeters[i - 1])) / totalMeters;
+        }
+      }
+      return { distMeters: bestDist, fraction: bestFraction };
+    }
+
+    function normText(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').trim();
+    }
+
+    function fmtHHMM(totalMinutes) {
+      const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._mToastTimer);
+      window._mToastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    let _allStopsCache = null;
+    function getAllIndexedStops() {
+      if (_allStopsCache) return _allStopsCache;
+      const map = new Map();
+      CORRIDORS.forEach(c => {
+        const ref = buildTrackMetrics(c.coords);
+        c.stops.forEach((stName, idx) => {
+          const key = normText(stName);
+          if (!map.has(key)) {
+            const pos = interpolateOnTrack(ref, c.stops.length > 1 ? idx / (c.stops.length - 1) : 0);
+            map.set(key, { name: stName, lat: pos.lat, lon: pos.lon, type: 'stacja / przystanek' });
+          }
+        });
+      });
+      _allStopsCache = Array.from(map.values());
+      return _allStopsCache;
+    }
+
+    function computeTrainSchedule(tr) {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const totalKm = tr.trackRef.totalMeters / 1000;
+      const avgSpeed = Math.max(55, tr.cruiseSpeedKmh * 0.76);
+      const totalDur = Math.max(25, Math.round((totalKm / avgSpeed) * 60));
+      const originDep = nowMin - tr.progress * totalDur;
+      const count = tr.stops.length;
+
+      return tr.stops.map((stopName, idx) => {
+        const frac = count > 1 ? idx / (count - 1) : 0;
+        const arrMin = originDep + frac * totalDur;
+        const dwell = (idx === 0 || idx === count - 1) ? 0 : (tr.code === 'EIP' || tr.code === 'IC' ? 2 : 1);
+        const delay = tr.delayMin || 0;
+        return {
+          stopName,
+          isStart: idx === 0,
+          isEnd: idx === count - 1,
+          arrMinAbs: arrMin + delay,
+          depMinAbs: arrMin + dwell + delay,
+          arrStr: idx === 0 ? 'START' : fmtHHMM(arrMin + delay),
+          depStr: idx === count - 1 ? 'KONIEC' : fmtHHMM(arrMin + dwell + delay)
+        };
+      });
+    }
+
+    function buildDailyBoard(station) {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const normSt = normText(station.name);
+      const entries = [];
+      const matched = [];
+      const seenIds = new Set();
+
+      app.trains.forEach(tr => {
+        const sched = computeTrainSchedule(tr);
+        const idx = sched.findIndex(s => {
+          const ns = normText(s.stopName);
+          return ns === normSt || (ns.length > 4 && normSt.includes(ns)) || (normSt.length > 4 && ns.includes(normSt));
+        });
+        if (idx !== -1) {
+          seenIds.add(tr.id);
+          matched.push({ tr, idx, sched });
+        }
+      });
+
+      app.trains.forEach(tr => {
+        if (seenIds.has(tr.id)) return;
+        const proj = projectPointOntoTrack(station.lat, station.lon, tr.trackRef);
+        if (proj.distMeters < 2200) {
+          const totalDur = Math.max(25, Math.round((tr.trackRef.totalMeters / 1000) / Math.max(55, tr.cruiseSpeedKmh * 0.76) * 60));
+          const dirFrac = tr.direction === 1 ? proj.fraction : (1 - proj.fraction);
+          matched.push({ tr, idx: -1, offsetMin: Math.round(dirFrac * totalDur) });
+        }
+      });
+
+      matched.forEach(item => {
+        const tr = item.tr;
+        const isReg = tr.code === 'Os' || tr.code === 'REG';
+        const headway = isReg ? 60 : 120;
+        const firstDep = isReg ? 270 : 310;
+        const lastDep = 1365;
+        let offset = 0, isStart = false, isEnd = false;
+
+        if (item.idx >= 0) {
+          const row = item.sched[item.idx];
+          const origBase = item.sched[0].depMinAbs - (tr.delayMin || 0);
+          offset = Math.round((row.arrMinAbs - (tr.delayMin || 0)) - origBase);
+          isStart = row.isStart;
+          isEnd = row.isEnd;
+        } else {
+          offset = item.offsetMin || 0;
+        }
+
+        const dwell = (isStart || isEnd) ? 0 : (isReg ? 1 : 2);
+        const shift = tr.id.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % (isReg ? 45 : 75);
+        let trip = 1;
+
+        for (let orig = firstDep + shift; orig <= lastDep; orig += headway) {
+          const arrM = orig + offset;
+          const depM = arrM + dwell;
+          if (arrM >= 1440 && depM >= 1440) continue;
+          const sortM = isEnd ? arrM : depM;
+          const diff = sortM - nowMin;
+          const isLiveRun = Math.abs(diff) <= Math.floor(headway / 2);
+          const delay = isLiveRun ? (tr.delayMin || 0) : 0;
+          const numMatch = tr.callsign.match(/(\d+)/);
+          const callsign = isLiveRun ? tr.callsign : (numMatch ? tr.callsign.replace(numMatch[1], String(Number(numMatch[1]) + trip * 2)) : `${tr.callsign}/${trip}`);
+
+          entries.push({
+            train: tr,
+            callsign,
+            origin: tr.stops[0],
+            destination: tr.stops[tr.stops.length - 1],
+            arrStr: isStart ? 'START' : fmtHHMM(arrM + delay),
+            depStr: isEnd ? 'KONIEC' : fmtHHMM(depM + delay),
+            isStart,
+            isEnd,
+            sortMin: sortM + delay,
+            diffMin: (sortM + delay) - nowMin,
+            delayMin: delay,
+            isLiveRun
+          });
+          trip++;
+        }
+      });
+
+      entries.sort((a, b) => a.sortMin - b.sortMin);
+      return entries;
+    }
+
+    // =========================================================================
+    // 4. SILNIK REZERWOWY OFFLINE (GDY TELEFON OTWIERA PLIK BEZ SIECI)
+    // =========================================================================
+    const mCanvasView = { centerLat: 51.95, centerLon: 19.35, zoom: 6.0, dragging: false, sx: 0, sy: 0, trainPins: [], stopPins: [] };
+
+    function mLatLonToXY(lat, lon, w, h) {
+      const s = Math.pow(2, mCanvasView.zoom) * 2.1;
+      return {
+        x: w / 2 + (lon - mCanvasView.centerLon) * s * 0.62,
+        y: h / 2 - (lat - mCanvasView.centerLat) * s
+      };
+    }
+
+    function initMobileOfflineCanvas() {
+      document.getElementById('map').style.display = 'none';
+      const canvas = document.getElementById('mobileFallbackCanvas');
+      canvas.style.display = 'block';
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      canvas.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          mCanvasView.dragging = true;
+          mCanvasView.sx = e.touches[0].clientX;
+          mCanvasView.sy = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', e => {
+        if (mCanvasView.dragging && e.touches.length === 1) {
+          const s = Math.pow(2, mCanvasView.zoom) * 2.1;
+          mCanvasView.centerLon -= (e.touches[0].clientX - mCanvasView.sx) / (s * 0.62);
+          mCanvasView.centerLat += (e.touches[0].clientY - mCanvasView.sy) / s;
+          mCanvasView.sx = e.touches[0].clientX;
+          mCanvasView.sy = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', () => { mCanvasView.dragging = false; });
+
+      canvas.addEventListener('click', e => {
+        const tHit = mCanvasView.trainPins.find(p => Math.hypot(p.x - e.clientX, p.y - e.clientY) < 18);
+        if (tHit) {
+          app.selectedTrainId = tHit.tr.id;
+          app.selectedStation = null;
+          openBottomSheet(true);
+          return;
+        }
+        const sHit = mCanvasView.stopPins.find(p => Math.hypot(p.x - e.clientX, p.y - e.clientY) < 16);
+        if (sHit) openStationSheet(sHit.st);
+      });
+
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      CORRIDORS.forEach(c => {
+        const trackRef = buildTrackMetrics(c.coords);
+        c.trains.forEach((t, idx) => {
+          const dur = Math.max(35, Math.round((trackRef.totalMeters / 1000) / (t.speed * 0.72) * 60));
+          const prog = (((nowMin - t.depMin + idx * 37) % dur) + dur) % dur / dur;
+          const pos = interpolateOnTrack(trackRef, t.dir === 1 ? prog : (1 - prog));
+          app.trains.push({
+            id: `${c.id}_${idx}`,
+            callsign: t.callsign,
+            code: t.code,
+            model: t.model,
+            operator: c.operator,
+            color: c.color,
+            stops: t.dir === 1 ? [...c.stops] : [...c.stops].reverse(),
+            trackRef,
+            direction: t.dir,
+            progress: prog,
+            cruiseSpeedKmh: t.speed,
+            currentSpeedKmh: t.speed,
+            lat: pos.lat,
+            lon: pos.lon,
+            delayMin: 0,
+            isGpsLive: false
+          });
+        });
+      });
+
+      bindMobileEvents();
+      let lastT = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.25, (now - lastT) / 1000);
+        lastT = now;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#060b16';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.beginPath();
+        POLAND_BORDER.forEach((pt, i) => {
+          const p = mLatLonToXY(pt[0], pt[1], w, h);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = '#0e1f3d';
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        CORRIDORS.forEach(c => {
+          ctx.beginPath();
+          c.coords.forEach((pt, i) => {
+            const p = mLatLonToXY(pt[0], pt[1], w, h);
+            if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          });
+          ctx.strokeStyle = c.color;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        });
+
+        mCanvasView.stopPins = [];
+        getAllIndexedStops().forEach(st => {
+          const p = mLatLonToXY(st.lat, st.lon, w, h);
+          mCanvasView.stopPins.push({ x: p.x, y: p.y, st });
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#0284c7';
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.fillText(st.name, p.x + 7, p.y + 3);
+        });
+
+        mCanvasView.trainPins = [];
+        app.trains.forEach(tr => {
+          const mps = (tr.cruiseSpeedKmh * 1000 / 3600) * 6;
+          tr.progress += (mps * dt) / tr.trackRef.totalMeters;
+          if (tr.progress >= 1) tr.progress -= 1;
+          const pos = interpolateOnTrack(tr.trackRef, tr.direction === 1 ? tr.progress : (1 - tr.progress));
+          tr.lat = pos.lat;
+          tr.lon = pos.lon;
+          const p = mLatLonToXY(tr.lat, tr.lon, w, h);
+          mCanvasView.trainPins.push({ x: p.x, y: p.y, tr });
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = tr.color;
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 5. INICJALIZACJA MAPY I WARSTW
+    // =========================================================================
+    function initMobileApp() {
+      if (typeof window.L === 'undefined') {
+        initMobileOfflineCanvas();
+        return;
+      }
+
+      app.map = L.map('map', {
+        center: [51.95, 19.35],
+        zoom: 6,
+        zoomControl: false
+      });
+
+      app.baseLayer = L.layerGroup().addTo(app.map);
+      app.voivLayer = L.layerGroup().addTo(app.map);
+      app.labelsLayer = L.layerGroup().addTo(app.map);
+      app.tracksLayer = L.layerGroup().addTo(app.map);
+      app.stopsLayer = L.layerGroup().addTo(app.map);
+      app.osmTracksLayer = L.layerGroup().addTo(app.map);
+      app.osmStopsLayer = L.layerGroup().addTo(app.map);
+      app.crossingsLayer = L.layerGroup().addTo(app.map);
+      app.trainsLayer = L.layerGroup().addTo(app.map);
+
+      L.polygon(POLAND_BORDER, {
+        color: '#38bdf8',
+        weight: 2.2,
+        opacity: 0.85,
+        fillColor: '#0e1f3d',
+        fillOpacity: 0.45,
+        interactive: false
+      }).addTo(app.baseLayer);
+
+      app.userMarker = L.circleMarker([app.userLocation.lat, app.userLocation.lon], {
+        radius: 7,
+        fillColor: '#38bdf8',
+        color: '#ffffff',
+        weight: 2,
+        fillOpacity: 1
+      }).addTo(app.map);
+
+      drawVoivodeships();
+      initTrainsAndStops();
+      drawLabels();
+
+      app.map.on('moveend zoomend', () => {
+        drawLabels();
+        scanOsm(false);
+      });
+
+      bindMobileEvents();
+      locateOnPhone(false);
+      requestAnimationFrame(animateTrainsLoop);
+    }
+
+    function drawVoivodeships() {
+      app.voivLayer.clearLayers();
+      if (!app.showVoiv) return;
+
+      VOIVODESHIPS.forEach(v => {
+        const isSel = app.selectedVoiv === v.id;
+        const poly = L.polygon(v.coords, {
+          color: isSel ? '#ffffff' : v.color,
+          weight: isSel ? 2.2 : 1.3,
+          opacity: 0.75,
+          fillColor: v.color,
+          fillOpacity: isSel ? 0.24 : 0.10
+        }).addTo(app.voivLayer);
+
+        poly.on('click', () => {
+          app.selectedVoiv = v.id;
+          drawVoivodeships();
+          app.map.fitBounds(poly.getBounds(), { padding: [35, 35], maxZoom: 9 });
+          showToast(`🗺️ Woj. ${v.name} (${v.capital})`);
+        });
+
+        L.marker([v.lat, v.lon], {
+          interactive: false,
+          icon: L.divIcon({
+            className: '',
+            html: `<div class="region-label-pin" style="transform:translate(-50%,-50%);color:${isSel ? '#fff' : v.color};opacity:0.75;">${v.name}</div>`,
+            iconSize: [0, 0]
+          })
+        }).addTo(app.voivLayer);
+      });
+    }
+
+    function drawLabels() {
+      app.labelsLayer.clearLayers();
+      if (!app.showLabels || !app.map) return;
+      const z = app.map.getZoom();
+      const b = app.map.getBounds().pad(0.15);
+      const seen = new Set();
+
+      getAllIndexedStops().forEach(st => {
+        const n = normText(st.name);
+        if (seen.has(n) || !b.contains([st.lat, st.lon])) return;
+        seen.add(n);
+        L.marker([st.lat, st.lon], {
+          interactive: false,
+          icon: L.divIcon({
+            className: '',
+            html: `<div class="city-label-pin" style="transform:translate(7px,-5px);">${st.name}</div>`,
+            iconSize: [0, 0]
+          })
+        }).addTo(app.labelsLayer);
+      });
+
+      if (z >= 8) {
+        app.osmStations.forEach(st => {
+          const n = normText(st.name);
+          if (seen.has(n) || !b.contains([st.lat, st.lon])) return;
+          seen.add(n);
+          L.marker([st.lat, st.lon], {
+            interactive: false,
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="town-label-pin" style="transform:translate(6px,-4px);">🚉 ${st.name}</div>`,
+              iconSize: [0, 0]
+            })
+          }).addTo(app.labelsLayer);
+        });
+      }
+    }
+
+    function initTrainsAndStops() {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
+      CORRIDORS.forEach(c => {
+        const trackRef = buildTrackMetrics(c.coords);
+        L.polyline(c.coords, { color: c.color, weight: 3, opacity: 0.65, dashArray: '6, 6' }).addTo(app.tracksLayer);
+
+        c.trains.forEach((t, idx) => {
+          const dur = Math.max(35, Math.round((trackRef.totalMeters / 1000) / (t.speed * 0.72) * 60));
+          const prog = (((nowMin - t.depMin + idx * 37) % dur) + dur) % dur / dur;
+          const pos = interpolateOnTrack(trackRef, t.dir === 1 ? prog : (1 - prog));
+
+          const tr = {
+            id: `${c.id}_${idx}`,
+            callsign: t.callsign,
+            code: t.code,
+            model: t.model,
+            operator: c.operator,
+            color: c.color,
+            stops: t.dir === 1 ? [...c.stops] : [...c.stops].reverse(),
+            trackRef,
+            direction: t.dir,
+            progress: prog,
+            cruiseSpeedKmh: t.speed,
+            currentSpeedKmh: t.speed,
+            lat: pos.lat,
+            lon: pos.lon,
+            delayMin: idx % 2 === 1 ? 3 : 0,
+            isGpsLive: false,
+            marker: null
+          };
+
+          const m = L.marker([tr.lat, tr.lon], {
+            icon: L.divIcon({ className: '', html: makeTrainHtml(tr), iconSize: [0, 0] })
+          }).addTo(app.trainsLayer);
+
+          m.on('click', () => {
+            app.selectedTrainId = tr.id;
+            app.selectedStation = null;
+            app.selectedCrossingId = null;
+            isTimetableExpanded = false;
+            openBottomSheet(true);
+          });
+
+          tr.marker = m;
+          app.trains.push(tr);
+        });
+      });
+
+      getAllIndexedStops().forEach(st => {
+        const cm = L.circleMarker([st.lat, st.lon], {
+          radius: 5.5,
+          fillColor: '#0284c7',
+          color: '#ffffff',
+          weight: 1.6,
+          fillOpacity: 1
+        }).addTo(app.stopsLayer);
+
+        cm.on('click', () => openStationSheet(st));
+      });
+    }
+
+    function makeTrainHtml(tr) {
+      if (app.labelsMode === 'NONE') {
+        return `<div class="train-pin compact" style="background:${tr.isGpsLive ? '#22c55e' : tr.color};"></div>`;
+      }
+      return `<div class="train-pin" style="border-color:${tr.isGpsLive ? '#22c55e' : tr.color};">🚆 ${tr.callsign.split(' ')[0]} · ${tr.currentSpeedKmh}km/h</div>`;
+    }
+
+    function refreshTrainIcons() {
+      app.trains.forEach(tr => {
+        if (tr.marker) {
+          tr.marker.setIcon(L.divIcon({ className: '', html: makeTrainHtml(tr), iconSize: [0, 0] }));
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. SKANOWANIE TORÓW I PRZYSTANKÓW Z OPENSTREETMAP
+    // =========================================================================
+    async function scanOsm(force) {
+      if (!app.map) return;
+      const badge = document.getElementById('gpsStatusBadge');
+      const b = app.map.getBounds();
+      if (Math.abs(b.getNorth() - b.getSouth()) > 4.2) {
+        if (badge) badge.textContent = `Zoom ${app.map.getZoom()}/8+ = wszystkie tory`;
+        return;
+      }
+
+      const s = b.getSouth().toFixed(3), w = b.getWest().toFixed(3), n = b.getNorth().toFixed(3), e = b.getEast().toFixed(3);
+      const key = `${s},${w},${n},${e}`;
+      if (!force && app.lastScanKey === key) return;
+      app.lastScanKey = key;
+
+      if (app.cache.has(key)) {
+        applyOsm(app.cache.get(key));
+        return;
+      }
+
+      if (badge) badge.textContent = '⚡ Pobieram tory i przystanki...';
+      const query = `[out:json][timeout:8];(way["railway"~"rail|light_rail|narrow_gauge"](${s},${w},${n},${e});node["railway"~"level_crossing|station|halt|stop"](${s},${w},${n},${e}););out body;>;out skel qt;`;
+      const mirrors = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+      ];
+
+      try {
+        const data = await Promise.any(mirrors.map(async url => {
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: 'data=' + encodeURIComponent(query)
+          });
+          if (!r.ok) throw new Error('HTTP');
+          return r.json();
+        }));
+        app.cache.set(key, data);
+        applyOsm(data);
+      } catch (err) {
+        app.lastScanKey = '';
+        if (badge) badge.textContent = '⚠️ Kliknij „Skanuj tory”';
+      }
+    }
+
+    function applyOsm(data) {
+      app.osmTracksLayer.clearLayers();
+      app.osmStopsLayer.clearLayers();
+      app.crossingsLayer.clearLayers();
+      app.crossings = [];
+      app.osmStations = [];
+
+      const nodes = new Map();
+      (data.elements || []).forEach(el => { if (el.type === 'node') nodes.set(el.id, el); });
+
+      let tracks = 0;
+      const seen = new Set();
+
+      (data.elements || []).forEach(el => {
+        if (el.type === 'way' && Array.isArray(el.nodes)) {
+          const pts = el.nodes.map(id => nodes.get(id)).filter(Boolean).map(n => [n.lat, n.lon]);
+          if (pts.length > 1) {
+            tracks++;
+            L.polyline(pts, { color: '#38bdf8', weight: 2, opacity: 0.52 }).addTo(app.osmTracksLayer);
+          }
+        } else if (el.type === 'node' && el.tags) {
+          if (el.tags.railway === 'level_crossing') {
+            const cr = { id: `cr_${el.id}`, lat: el.lat, lon: el.lon, isAlert: false, nearestTrain: null, nearestDist: Infinity, marker: null };
+            const m = L.marker([cr.lat, cr.lon], {
+              icon: L.divIcon({ className: '', html: `<div class="crossing-pin" style="background:#22c55e;">X</div>`, iconSize: [16, 16], iconAnchor: [8, 8] })
+            }).addTo(app.crossingsLayer);
+            m.on('click', () => {
+              app.selectedCrossingId = cr.id;
+              app.selectedTrainId = null;
+              app.selectedStation = null;
+              openBottomSheet(true);
+            });
+            cr.marker = m;
+            app.crossings.push(cr);
+          } else if ((el.tags.railway === 'station' || el.tags.railway === 'halt' || el.tags.railway === 'stop') && el.tags.name) {
+            const k = `${normText(el.tags.name)}_${el.lat.toFixed(2)}_${el.lon.toFixed(2)}`;
+            if (seen.has(k)) return;
+            seen.add(k);
+            const st = { name: el.tags.name, lat: el.lat, lon: el.lon, type: el.tags.railway === 'station' ? 'stacja' : 'przystanek' };
+            app.osmStations.push(st);
+            const cm = L.circleMarker([st.lat, st.lon], {
+              radius: 4.8,
+              fillColor: '#0ea5e9',
+              color: '#ffffff',
+              weight: 1.5,
+              fillOpacity: 0.95
+            }).addTo(app.osmStopsLayer);
+            cm.on('click', () => openStationSheet(st));
+          }
+        }
+      });
+
+      drawLabels();
+      const badge = document.getElementById('gpsStatusBadge');
+      if (badge) badge.textContent = `Tory: ${tracks} · Stacje: ${app.osmStations.length}`;
+    }
+
+    // =========================================================================
+    // 7. PĘTLA ANIMACJI RUCHU POCIĄGÓW
+    // =========================================================================
+    let lastFrame = performance.now();
+    let lastSheetTick = 0;
+
+    function animateTrainsLoop(now) {
+      const dt = Math.min(0.25, (now - lastFrame) / 1000);
+      lastFrame = now;
+
+      app.trains.forEach(tr => {
+        if (!tr.marker) return;
+        const visible = app.operatorFilter === 'ALL' || tr.operator === app.operatorFilter;
+        if (!visible) {
+          if (app.map.hasLayer(tr.marker)) app.trainsLayer.removeLayer(tr.marker);
+          return;
+        } else if (!app.trainsLayer.hasLayer(tr.marker)) {
+          app.trainsLayer.addLayer(tr.marker);
+        }
+
+        if (app.broadcastingTrainId !== tr.id) {
+          const mps = (tr.cruiseSpeedKmh * 1000 / 3600) * 6;
+          tr.progress += (mps * dt) / tr.trackRef.totalMeters;
+          if (tr.progress >= 1) tr.progress -= 1;
+          const pos = interpolateOnTrack(tr.trackRef, tr.direction === 1 ? tr.progress : (1 - tr.progress));
+          tr.lat = pos.lat;
+          tr.lon = pos.lon;
+        }
+
+        tr.marker.setLatLng([tr.lat, tr.lon]);
+        if (app.followedTrainId === tr.id) {
+          app.map.panTo([tr.lat, tr.lon], { animate: false });
+        }
+      });
+
+      if (now - lastSheetTick > 950) {
+        lastSheetTick = now;
+        app.crossings.forEach(cr => {
+          let minD = Infinity, nearTr = null;
+          app.trains.forEach(tr => {
+            const d = haversineMeters(cr.lat, cr.lon, tr.lat, tr.lon);
+            if (d < minD) { minD = d; nearTr = tr; }
+          });
+          cr.nearestDist = minD;
+          cr.nearestTrain = nearTr;
+          const alert = minD < 1800;
+          if (alert !== cr.isAlert) {
+            cr.isAlert = alert;
+            if (cr.marker) {
+              cr.marker.setIcon(L.divIcon({ className: '', html: `<div class="crossing-pin" style="background:${alert ? '#ef4444' : '#22c55e'};">X</div>`, iconSize: [16, 16], iconAnchor: [8, 8] }));
+            }
+          }
+        });
+
+        if (app.selectedTrainId || app.selectedStation || app.selectedCrossingId) {
+          openBottomSheet(false);
+        }
+      }
+
+      requestAnimationFrame(animateTrainsLoop);
+    }
+
+    // =========================================================================
+    // 8. DOLNY ARKUSZ (BOTTOM SHEET): TABLICA STACYJNA / POCIĄG / WARSTWY
+    // =========================================================================
+    function openStationSheet(st) {
+      app.selectedStation = st;
+      app.selectedTrainId = null;
+      app.selectedCrossingId = null;
+      app.stationTab = 'ALL';
+      openBottomSheet(true);
+    }
+
+    window.closeSheet = function() {
+      app.selectedStation = null;
+      app.selectedTrainId = null;
+      app.selectedCrossingId = null;
+      app.followedTrainId = null;
+      const sheet = document.getElementById('bottomSheet');
+      if (sheet) {
+        sheet.classList.remove('open');
+        sheet.innerHTML = '';
+      }
+      setActiveNavTab('tabMap');
+    };
+
+    window.setMobileStationTab = function(t) {
+      app.stationTab = t;
+      openBottomSheet(false);
+    };
+
+    window.pickTrainFromMobileBoard = function(id) {
+      const tr = app.trains.find(t => t.id === id);
+      if (!tr) return;
+      app.selectedStation = null;
+      app.selectedCrossingId = null;
+      app.selectedTrainId = tr.id;
+      isTimetableExpanded = false;
+      if (app.map) app.map.panTo([tr.lat, tr.lon], { animate: true });
+      openBottomSheet(true);
+    };
+
+    window.toggleMobileFollow = function(id) {
+      app.followedTrainId = app.followedTrainId === id ? null : id;
+      openBottomSheet(false);
+    };
+
+    window.toggleMobileGpsShare = function(id) {
+      const tr = app.trains.find(t => t.id === id);
+      if (!tr) return;
+      if (app.broadcastingTrainId === id) {
+        app.broadcastingTrainId = null;
+        tr.isGpsLive = false;
+        if (app.gpsWatchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(app.gpsWatchId);
+          app.gpsWatchId = null;
+        }
+        refreshTrainIcons();
+        openBottomSheet(false);
+        return;
+      }
+      if (!navigator.geolocation) {
+        showToast('⚠️ Brak modułu GPS w telefonie.');
+        return;
+      }
+      app.broadcastingTrainId = id;
+      tr.isGpsLive = true;
+      refreshTrainIcons();
+      showToast(`📡 Twój GPS w telefonie prowadzi pociąg ${tr.callsign}!`);
+      app.gpsWatchId = navigator.geolocation.watchPosition(pos => {
+        const { latitude, longitude, speed } = pos.coords;
+        app.userLocation = { lat: latitude, lon: longitude };
+        if (app.userMarker) app.userMarker.setLatLng([latitude, longitude]);
+        const active = app.trains.find(t => t.id === app.broadcastingTrainId);
+        if (active) {
+          const proj = projectPointOntoTrack(latitude, longitude, active.trackRef);
+          active.progress = active.direction === 1 ? proj.fraction : (1 - proj.fraction);
+          active.lat = latitude;
+          active.lon = longitude;
+          if (typeof speed === 'number' && speed >= 0) {
+            active.currentSpeedKmh = Math.round(speed * 3.6);
+          }
+        }
+      }, () => showToast('⚠️ Zezwól na dostęp do lokalizacji GPS w ustawieniach telefonu.'), { enableHighAccuracy: true });
+      openBottomSheet(false);
+    };
+
+    function openBottomSheet(resetScroll) {
+      const sheet = document.getElementById('bottomSheet');
+      if (!sheet) return;
+      const prevSheetScroll = sheet.scrollTop;
+      const prevList = document.getElementById('mobileBoardList');
+      const prevListScroll = prevList ? prevList.scrollTop : 0;
+
+      if (app.selectedStation) {
+        const st = app.selectedStation;
+        const all = buildDailyBoard(st);
+        const list = all.filter(e => app.stationTab === 'DEP' ? !e.isEnd : app.stationTab === 'ARR' ? !e.isStart : true);
+        const now = new Date();
+        const nowStr = now.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+        const nextIdx = list.findIndex(e => e.diffMin >= -2);
+
+        const rowsHtml = list.length ? list.map((e, idx) => {
+          const isNext = idx === nextIdx;
+          const isPast = e.diffMin < -2;
+          const eta = isPast ? '<span style="color:#64748b;">odjechał</span>'
+            : e.diffMin <= 0 ? '<span style="color:#4ade80;font-weight:800;">TERAZ</span>'
+            : e.diffMin < 60 ? `<span style="color:#38bdf8;font-weight:700;">za ${e.diffMin}m</span>`
+            : `<span style="color:#94a3b8;">za ${Math.floor(e.diffMin / 60)}h</span>`;
+
+          return `
+            <div class="board-row" ${isNext ? 'id="mobileNextRow"' : ''} style="${isNext ? 'background:rgba(56,189,248,0.16);border-radius:8px;' : isPast ? 'opacity:0.55;' : ''}" onclick="pickTrainFromMobileBoard('${e.train.id}')">
+              <div style="min-width:0;">
+                <div style="font-weight:700;font-size:12.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.callsign}</div>
+                <div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.isEnd ? 'z: ' + e.origin : 'kier. ' + e.destination}</div>
+              </div>
+              <div style="text-align:right;font-size:11.5px;color:#cbd5e1;">${e.isStart ? '<strong style="color:#4ade80;">START</strong>' : e.arrStr}</div>
+              <div style="text-align:right;font-size:12px;font-weight:800;color:#facc15;">${e.isEnd ? '<strong style="color:#fbbf24;">KONIEC</strong>' : e.depStr}</div>
+              <div style="text-align:right;font-size:11px;">${eta}</div>
+            </div>
+          `;
+        }).join('') : '<div style="padding:16px;text-align:center;color:#94a3b8;">Brak kursów głównych linii dla tego przystanku.</div>';
+
+        sheet.innerHTML = `
+          <div class="sheet-handle"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">
+            <div>
+              <div style="font-size:11px;color:#38bdf8;font-weight:800;">🚉 TABLICA STACYJNA · TERAZ ${nowStr}</div>
+              <div style="font-size:17px;font-weight:800;color:#fff;">${st.name}</div>
+            </div>
+            <button type="button" class="close-btn" onclick="closeSheet()">✕</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+            <button class="m-btn ${app.stationTab === 'ALL' ? 'active' : ''}" onclick="setMobileStationTab('ALL')">Wszystkie (${all.length})</button>
+            <button class="m-btn ${app.stationTab === 'DEP' ? 'active' : ''}" onclick="setMobileStationTab('DEP')">Odjazdy</button>
+            <button class="m-btn ${app.stationTab === 'ARR' ? 'active' : ''}" onclick="setMobileStationTab('ARR')">Przyjazdy</button>
+          </div>
+          <div id="mobileBoardList" style="max-height:42vh;overflow-y:auto;background:rgba(15,23,42,0.9);border-radius:12px;padding:6px 8px;">
+            <div style="display:grid;grid-template-columns:1fr 48px 48px 54px;gap:6px;padding:4px 6px;border-bottom:1px solid rgba(56,189,248,0.3);font-size:10px;font-weight:800;color:#38bdf8;">
+              <span>POCIĄG</span><span style="text-align:right;">PRZYJ.</span><span style="text-align:right;">ODJ.</span><span style="text-align:right;">CZAS</span>
+            </div>
+            ${rowsHtml}
+          </div>
+        `;
+        sheet.classList.add('open');
+        const listEl = document.getElementById('mobileBoardList');
+        if (resetScroll) {
+          const nextEl = document.getElementById('mobileNextRow');
+          if (nextEl && listEl) listEl.scrollTop = Math.max(0, nextEl.offsetTop - 42);
+        } else {
+          sheet.scrollTop = prevSheetScroll;
+          if (listEl) listEl.scrollTop = prevListScroll;
+        }
+        return;
+      }
+
+      if (app.selectedTrainId) {
+        const tr = app.trains.find(t => t.id === app.selectedTrainId);
+        if (!tr) return;
+        const sched = computeTrainSchedule(tr);
+        const curIdx = Math.min(tr.stops.length - 1, Math.floor(tr.progress * (tr.stops.length - 1)));
+        const rows = isTimetableExpanded ? sched.map((r, i) => ({ ...r, i })) : sched.map((r, i) => ({ ...r, i })).slice(Math.max(0, curIdx - 1), Math.max(4, curIdx + 3));
+        const isWatched = app.followedTrainId === tr.id;
+        const isGps = app.broadcastingTrainId === tr.id;
+
+        sheet.innerHTML = `
+          <div class="sheet-handle"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">
+            <div>
+              <div style="font-size:11px;color:#38bdf8;font-weight:700;">${tr.operator} · ${tr.currentSpeedKmh} km/h</div>
+              <div style="font-size:17px;font-weight:800;color:#fff;">🚆 ${tr.callsign}</div>
+              <div style="font-size:11.5px;color:#94a3b8;">${tr.stops[0]} (${sched[0].depStr}) ➔ ${tr.stops[tr.stops.length - 1]} (${sched[sched.length - 1].arrStr})</div>
+            </div>
+            <button type="button" class="close-btn" onclick="closeSheet()">✕</button>
+          </div>
+
+          <div style="background:rgba(15,23,42,0.9);border-radius:12px;padding:8px;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span style="font-size:11px;font-weight:700;color:#94a3b8;">Rozkład jazdy:</span>
+              <button class="m-btn" style="min-height:30px;padding:3px 9px;font-size:11px;" onclick="isTimetableExpanded=!isTimetableExpanded;openBottomSheet(false);">${isTimetableExpanded ? 'Zwiń' : `Wszystkie (${tr.stops.length})`}</button>
+            </div>
+            ${rows.map(r => `
+              <div style="display:grid;grid-template-columns:16px 1fr 54px 56px;gap:4px;padding:5px 2px;border-bottom:1px solid rgba(51,65,85,0.4);font-size:12px;background:${r.i === curIdx ? 'rgba(56,189,248,0.14)' : 'transparent'};">
+                <span style="color:${r.i === curIdx ? '#38bdf8' : r.i < curIdx ? '#22c55e' : '#64748b'};">${r.i === curIdx ? '▶' : r.i < curIdx ? '✔' : '○'}</span>
+                <span style="font-weight:${r.i === curIdx ? '700' : '500'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.stopName}</span>
+                <span style="text-align:right;color:#cbd5e1;">${r.isStart ? '<strong style="color:#4ade80;font-size:10px;">START</strong>' : r.arrStr}</span>
+                <span style="text-align:right;font-weight:800;color:#facc15;">${r.isEnd ? '<strong style="color:#fbbf24;font-size:10px;">KONIEC</strong>' : r.depStr}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="m-btn ${isWatched ? 'green' : 'amber'}" onclick="toggleMobileFollow('${tr.id}')">${isWatched ? '👁️ Śledzisz' : '👁️ Obserwuj'}</button>
+            <button class="m-btn ${isGps ? 'green' : ''}" style="border-color:#22c55e;" onclick="toggleMobileGpsShare('${tr.id}')">${isGps ? '📡 GPS Aktywny' : '📡 Mój GPS w pociągu'}</button>
+          </div>
+        `;
+        sheet.classList.add('open');
+        sheet.scrollTop = resetScroll ? 0 : prevSheetScroll;
+        return;
+      }
+
+      if (app.selectedCrossingId) {
+        const cr = app.crossings.find(c => c.id === app.selectedCrossingId);
+        if (!cr) return;
+        const dTxt = Number.isFinite(cr.nearestDist) ? (cr.nearestDist < 1000 ? `${Math.round(cr.nearestDist)} m` : `${(cr.nearestDist / 1000).toFixed(1)} km`) : 'brak';
+        sheet.innerHTML = `
+          <div class="sheet-handle"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:16px;">🚧 Przejazd kolejowy</strong>
+            <button type="button" class="close-btn" onclick="closeSheet()">✕</button>
+          </div>
+          <div style="padding:10px;border-radius:10px;background:${cr.isAlert ? 'rgba(239,68,68,0.22)' : 'rgba(34,197,94,0.18)'};color:${cr.isAlert ? '#fca5a5' : '#86efac'};font-weight:700;margin-bottom:8px;">
+            ${cr.isAlert ? '🚨 UWAGA: Zbliża się pociąg!' : '✅ Przejazd wolny'}
+          </div>
+          <div style="font-size:13px;color:#cbd5e1;">Najbliższy pociąg: <strong>${cr.nearestTrain ? cr.nearestTrain.callsign : 'brak'} (${dTxt})</strong></div>
+        `;
+        sheet.classList.add('open');
+      }
+    }
+
+    function openLayersSheet() {
+      app.selectedStation = null;
+      app.selectedTrainId = null;
+      app.selectedCrossingId = null;
+      const sheet = document.getElementById('bottomSheet');
+      const ops = ['ALL', ...Array.from(new Set(CORRIDORS.map(c => c.operator)))];
+
+      sheet.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <strong style="font-size:16px;color:#38bdf8;">⚙️ Warstwy i filtry aplikacji</strong>
+          <button type="button" class="close-btn" onclick="closeSheet()">✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+          <button class="m-btn ${app.showVoiv ? 'active' : ''}" onclick="app.showVoiv=!app.showVoiv;drawVoivodeships();openLayersSheet();">🗺️ Województwa</button>
+          <button class="m-btn ${app.showStops ? 'active' : ''}" onclick="app.showStops=!app.showStops;toggleStopsVisibility();openLayersSheet();">🚉 Przystanki</button>
+          <button class="m-btn ${app.showLabels ? 'active' : ''}" onclick="app.showLabels=!app.showLabels;drawLabels();openLayersSheet();">🏘️ Nazwy miast</button>
+          <button class="m-btn active" onclick="app.labelsMode=app.labelsMode==='ALL'?'NONE':'ALL';refreshTrainIcons();openLayersSheet();">🚆 Etykiety: ${app.labelsMode}</button>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:5px;">Przewoźnik kolejowy:</label>
+          <select style="width:100%;height:42px;border-radius:10px;background:#0f172a;color:#fff;border:1px solid #334155;padding:0 10px;font-size:13px;" onchange="app.operatorFilter=this.value;">
+            ${ops.map(op => `<option value="${op}" ${app.operatorFilter === op ? 'selected' : ''}>${op === 'ALL' ? 'Wszyscy przewoźnicy' : op}</option>`).join('')}
+          </select>
+        </div>
+
+        <div>
+          <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:5px;">Przejdź do województwa:</label>
+          <select style="width:100%;height:42px;border-radius:10px;background:#0f172a;color:#fff;border:1px solid #334155;padding:0 10px;font-size:13px;" onchange="jumpToVoiv(this.value)">
+            <option value="ALL">Cała Polska (16 województw)</option>
+            ${VOIVODESHIPS.map(v => `<option value="${v.id}" ${app.selectedVoiv === v.id ? 'selected' : ''}>Woj. ${v.name}</option>`).join('')}
+          </select>
+        </div>
+      `;
+      sheet.classList.add('open');
+    }
+
+    window.toggleStopsVisibility = function() {
+      if (!app.map) return;
+      if (app.showStops) {
+        app.map.addLayer(app.stopsLayer);
+        app.map.addLayer(app.osmStopsLayer);
+      } else {
+        app.map.removeLayer(app.stopsLayer);
+        app.map.removeLayer(app.osmStopsLayer);
+      }
+    };
+
+    window.jumpToVoiv = function(id) {
+      app.selectedVoiv = id;
+      drawVoivodeships();
+      if (app.map) {
+        if (id === 'ALL') {
+          app.map.setView([51.95, 19.35], 6);
+        } else {
+          const v = VOIVODESHIPS.find(x => x.id === id);
+          if (v) app.map.fitBounds(L.polygon(v.coords).getBounds(), { padding: [35, 35], maxZoom: 9 });
+        }
+      }
+      closeSheet();
+    };
+
+    // =========================================================================
+    // 9. OBSŁUGA ZDARZEŃ MOBILNYCH I WYSZUKIWARKI
+    // =========================================================================
+    function locateOnPhone(center) {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(pos => {
+        const { latitude, longitude } = pos.coords;
+        app.userLocation = { lat: latitude, lon: longitude };
+        if (app.userMarker) app.userMarker.setLatLng([latitude, longitude]);
+        if (center) {
+          if (app.map) {
+            app.map.setView([latitude, longitude], 12);
+            scanOsm(true);
+          } else {
+            mCanvasView.centerLat = latitude;
+            mCanvasView.centerLon = longitude;
+            mCanvasView.zoom = 8.5;
+          }
+          showToast('📍 Wycentrowano na Twojej pozycji GPS');
+        }
+      }, () => {
+        if (center) showToast('⚠️ Włącz GPS w telefonie, aby użyć lokalizacji.');
+      }, { enableHighAccuracy: true, timeout: 8000 });
+    }
+
+    function setActiveNavTab(id) {
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+      const el = document.getElementById(id);
+      if (el) el.classList.add('active');
+    }
+
+    function bindMobileEvents() {
+      const input = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      const results = document.getElementById('searchResults');
+      let timer = null;
+
+      clearBtn.addEventListener('click', () => {
+        input.value = '';
+        clearBtn.style.display = 'none';
+        results.style.display = 'none';
+      });
+
+      input.addEventListener('input', () => {
+        const raw = input.value.trim();
+        const q = normText(raw);
+        clearBtn.style.display = raw.length ? 'flex' : 'none';
+        clearTimeout(timer);
+
+        if (q.length < 2) {
+          results.style.display = 'none';
+          return;
+        }
+
+        const stops = [...getAllIndexedStops(), ...app.osmStations];
+        const seen = new Set();
+        const items = [];
+
+        stops.forEach(st => {
+          const n = normText(st.name);
+          if (n.includes(q) && !seen.has(n) && items.length < 6) {
+            seen.add(n);
+            items.push({ kind: 'station', title: `🚉 ${st.name}`, sub: 'Tablica odjazdów', data: st });
+          }
+        });
+
+        app.trains.forEach(tr => {
+          if ((normText(tr.callsign).includes(q) || tr.stops.some(s => normText(s).includes(q))) && items.length < 9) {
+            items.push({ kind: 'train', title: `🚆 ${tr.callsign}`, sub: tr.operator, data: tr });
+          }
+        });
+
+        renderMobileSearch(items);
+
+        timer = setTimeout(async () => {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=pl&limit=4&q=${encodeURIComponent(raw)}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (normText(input.value) !== q) return;
+            data.forEach(d => {
+              const name = (d.display_name || raw).split(',')[0].trim();
+              if (!seen.has(normText(name))) {
+                seen.add(normText(name));
+                items.push({ kind: 'station', title: `📍 ${name}`, sub: 'Miejscowość PL', data: { name, lat: Number(d.lat), lon: Number(d.lon), type: 'miejscowość' } });
+              }
+            });
+            renderMobileSearch(items);
+          } catch (e) {}
+        }, 320);
+      });
+
+      function renderMobileSearch(items) {
+        if (!items.length) {
+          results.innerHTML = `<div class="m-search-item" style="color:#94a3b8;">Brak wyników</div>`;
+          results.style.display = 'block';
+          return;
+        }
+        results.innerHTML = items.map((it, idx) => `
+          <div class="m-search-item" data-i="${idx}">
+            <strong style="color:#fff;">${it.title}</strong>
+            <span style="font-size:11.5px;color:#38bdf8;">${it.sub}</span>
+          </div>
+        `).join('');
+        results.style.display = 'block';
+
+        results.querySelectorAll('.m-search-item[data-i]').forEach(el => {
+          el.addEventListener('click', () => {
+            const it = items[Number(el.dataset.i)];
+            results.style.display = 'none';
+            input.value = it.data.callsign || it.data.name;
+            if (it.kind === 'train') {
+              app.selectedTrainId = it.data.id;
+              app.selectedStation = null;
+              app.followedTrainId = it.data.id;
+              if (app.map) app.map.setView([it.data.lat, it.data.lon], 11);
+              else { mCanvasView.centerLat = it.data.lat; mCanvasView.centerLon = it.data.lon; mCanvasView.zoom = 8.5; }
+              openBottomSheet(true);
+            } else {
+              if (app.map) {
+                app.map.setView([it.data.lat, it.data.lon], 12);
+                scanOsm(true);
+              } else {
+                mCanvasView.centerLat = it.data.lat;
+                mCanvasView.centerLon = it.data.lon;
+                mCanvasView.zoom = 8.8;
+              }
+              openStationSheet(it.data);
+            }
+          });
+        });
+      }
+
+      document.getElementById('tabMap').addEventListener('click', () => {
+        setActiveNavTab('tabMap');
+        closeSheet();
+      });
+
+      document.getElementById('tabScan').addEventListener('click', () => {
+        setActiveNavTab('tabScan');
+        scanOsm(true);
+        showToast('🔄 Skanuję wszystkie tory i przystanki w tym widoku...');
+        setTimeout(() => setActiveNavTab('tabMap'), 900);
+      });
+
+      document.getElementById('tabLayers').addEventListener('click', () => {
+        setActiveNavTab('tabLayers');
+        openLayersSheet();
+      });
+
+      document.getElementById('tabGps').addEventListener('click', () => {
+        setActiveNavTab('tabGps');
+        locateOnPhone(true);
+        setTimeout(() => setActiveNavTab('tabMap'), 900);
+      });
+    }
+
+    window.onload = initMobileApp;
+  </script>
+</body>
+</html>
